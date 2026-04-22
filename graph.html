@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Search Algorithm Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1628;
+    --border: #1e2d4a;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6e;
+    --text: #c8d8f0;
+    --muted: #4a6080;
+    --node-default: #1a2840;
+    --node-border: #2a4060;
+    --node-visited: #003d5c;
+    --node-frontier: #3d2000;
+    --node-path: #002d00;
+    --node-start: #00304a;
+    --node-end: #4a1500;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 24px 32px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  header h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+  }
+
+  .status-bar {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr 260px;
+    gap: 0;
+    height: calc(100vh - 73px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  .panel-section {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 16px;
+  }
+
+  .section-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .algo-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .algo-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .algo-btn::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    transform: scaleY(0);
+    transition: transform 0.2s;
+  }
+
+  .algo-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .algo-btn:hover::before { transform: scaleY(1); }
+  .algo-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.08); }
+  .algo-btn.active::before { transform: scaleY(1); }
+
+  .algo-btn .tag {
+    float: right;
+    font-size: 9px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .algo-btn.active .tag { color: var(--accent); }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .speed-control {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .speed-control label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.1); }
+  .btn.primary:hover { background: rgba(0,212,255,0.2); box-shadow: 0 0 16px rgba(0,212,255,0.3); }
+  .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .btn.danger:hover { background: rgba(255,107,53,0.1); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .btn-full { grid-column: 1 / -1; }
+
+  /* LEGEND */
+  .legend { display: flex; flex-direction: column; gap: 7px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+  .legend-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid;
+    flex-shrink: 0;
+  }
+
+  /* CANVAS AREA */
+  .canvas-area {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+
+  .canvas-hint {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 0.5s;
+  }
+
+  .mode-indicator {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--accent2);
+    text-transform: uppercase;
+  }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .log-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .log-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .log-body::-webkit-scrollbar { width: 4px; }
+  .log-body::-webkit-scrollbar-track { background: var(--panel); }
+  .log-body::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-entry {
+    padding: 6px 8px;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    line-height: 1.5;
+    opacity: 0;
+    animation: fadeIn 0.3s forwards;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-entry.info { border-color: var(--accent); color: var(--text); }
+  .log-entry.visit { border-color: #4488ff; color: #4488ff; }
+  .log-entry.frontier { border-color: var(--accent2); color: var(--accent2); }
+  .log-entry.found { border-color: var(--accent3); color: var(--accent3); }
+  .log-entry.system { border-color: var(--border); color: var(--muted); font-size: 10px; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+
+  .stat-box {
+    background: var(--panel);
+    padding: 14px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .queue-display {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+  }
+
+  .queue-title {
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    font-size: 9px;
+    text-transform: uppercase;
+  }
+
+  .queue-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .queue-item {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 2px 8px;
+    font-size: 10px;
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  .queue-item.ucs { background: rgba(255,107,53,0.1); border-color: var(--accent2); color: var(--accent2); }
+
+  /* Mode tabs */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mode-tab {
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 4px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .mode-tab:last-child { border-right: none; }
+  .mode-tab:hover { color: var(--text); }
+  .mode-tab.active { color: var(--accent); background: rgba(0,212,255,0.08); }
+
+  /* Scanning line */
+  @keyframes scanline {
+    0% { top: -2px; }
+    100% { top: 100%; }
+  }
+
+  .canvas-area::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(transparent, rgba(0,212,255,0.15), transparent);
+    animation: scanline 4s linear infinite;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Graph<span>LAB</span></div>
+    <h1>Search Algorithm Visualizer</h1>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span>SYSTEM ONLINE</span>
+  </div>
+</header>
+
+<div class="main">
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-section">
+      <div class="section-title">Algorithm</div>
+      <div class="algo-buttons">
+        <button class="algo-btn active" onclick="selectAlgo('bfs')">
+          BFS <span class="tag">QUEUE</span>
+        </button>
+        <button class="algo-btn" onclick="selectAlgo('dfs')">
+          DFS <span class="tag">STACK</span>
+        </button>
+        <button class="algo-btn" onclick="selectAlgo('ucs')">
+          Uniform Cost <span class="tag">PQUEUE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-title">Edit Mode</div>
+      <div class="mode-tabs">
+        <button class="mode-tab active" onclick="setMode('node')" id="tab-node">Node</button>
+        <button class="mode-tab" onclick="setMode('edge')" id="tab-edge">Edge</button>
+        <button class="mode-tab" onclick="setMode('delete')" id="tab-delete">Delete</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-title">Controls</div>
+      <div class="controls">
+        <div class="speed-control">
+          <label>SPEED ——</label>
+          <input type="range" min="1" max="10" value="5" id="speedSlider">
+        </div>
+        <div class="btn-row">
+          <button class="btn primary btn-full" onclick="runSearch()" id="runBtn">▶ RUN SEARCH</button>
+          <button class="btn" onclick="stepSearch()" id="stepBtn">STEP</button>
+          <button class="btn" onclick="resetSearch()">RESET</button>
+          <button class="btn danger btn-full" onclick="clearGraph()">CLEAR GRAPH</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-title">Legend</div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#1a3a50;border-color:#00d4ff"></div>
+          <span>Start Node</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#3a1a00;border-color:#ff6b35"></div>
+          <span>Goal Node</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#003870;border-color:#4488ff"></div>
+          <span>Visited</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#3a2200;border-color:#ffaa00"></div>
+          <span>Frontier</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#003a00;border-color:#7fff6e"></div>
+          <span>Final Path</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-title">Instructions</div>
+      <div style="font-size:10px;color:var(--muted);line-height:1.8;">
+        <div>① Click canvas → add node</div>
+        <div>② Edge mode → click 2 nodes</div>
+        <div>③ Right-click node → set Start/Goal</div>
+        <div>④ Press RUN to animate</div>
+        <div style="margin-top:8px;color:var(--accent);font-size:9px;">LOAD SAMPLE GRAPH →</div>
+        <button class="btn" style="margin-top:6px;width:100%" onclick="loadSample()">Load Sample</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-area">
+    <div class="mode-indicator" id="modeIndicator">MODE: ADD NODE</div>
+    <canvas id="graphCanvas"></canvas>
+    <div class="canvas-hint" id="canvasHint">Click to add nodes · Right-click node to set Start/Goal</div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="log-header">Execution Log</div>
+    <div class="log-body" id="logBody">
+      <div class="log-entry system">» System ready. Build a graph and run search.</div>
+    </div>
+    <div class="queue-display" id="queueDisplay">
+      <div class="queue-title" id="queueTitle">QUEUE</div>
+      <div class="queue-items" id="queueItems">—</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="statNodes">0</div>
+        <div class="stat-label">Visited</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statSteps">0</div>
+        <div class="stat-label">Steps</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statPath">—</div>
+        <div class="stat-label">Path Len</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statCost">—</div>
+        <div class="stat-label">Cost</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+
+let nodes = [];
+let edges = [];
+let selectedAlgo = 'bfs';
+let editMode = 'node'; // node | edge | delete
+let edgeStart = null;
+let startNode = null;
+let goalNode = null;
+let animating = false;
+let searchSteps = [];
+let stepIndex = 0;
+let animTimer = null;
+let nodeCounter = 0;
+
+// Colors
+const C = {
+  bg:       '#0a0e1a',
+  panel:    '#0f1628',
+  border:   '#1e2d4a',
+  node:     '#1a2840',
+  nodeBdr:  '#2a4060',
+  visited:  '#003870',
+  visitBdr: '#4488ff',
+  frontier: '#2a1500',
+  frontBdr: '#ffaa00',
+  path:     '#002a00',
+  pathBdr:  '#7fff6e',
+  start:    '#1a3a50',
+  startBdr: '#00d4ff',
+  goal:     '#3a1a00',
+  goalBdr:  '#ff6b35',
+  text:     '#c8d8f0',
+  muted:    '#4a6080',
+  edge:     '#2a4060',
+  edgePath: '#7fff6e',
+};
+
+// ─── CANVAS SIZING ───────────────────────────────────────────────────
+function resize() {
+  const area = canvas.parentElement;
+  canvas.width = area.clientWidth;
+  canvas.height = area.clientHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── NODE/EDGE HELPERS ───────────────────────────────────────────────
+function findNode(x, y) {
+  return nodes.find(n => Math.hypot(n.x - x, n.y - y) < 22);
+}
+
+function addNode(x, y) {
+  const id = String.fromCharCode(65 + (nodeCounter % 26)) + (nodeCounter >= 26 ? Math.floor(nodeCounter/26) : '');
+  nodeCounter++;
+  nodes.push({ id, x, y, state: 'default' });
+  draw();
+}
+
+function addEdge(a, b) {
+  if (a === b) return;
+  if (edges.find(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) return;
+  const dx = nodes[a].x - nodes[b].x, dy = nodes[a].y - nodes[b].y;
+  const weight = Math.round(Math.hypot(dx, dy) / 30) || 1;
+  edges.push({ a, b, weight, state: 'default' });
+  draw();
+}
+
+function deleteAt(x, y) {
+  const ni = nodes.findIndex(n => Math.hypot(n.x - x, n.y - y) < 22);
+  if (ni !== -1) {
+    if (startNode === ni) startNode = null;
+    if (goalNode === ni) goalNode = null;
+    edges = edges.filter(e => e.a !== ni && e.b !== ni)
+      .map(e => ({
+        ...e,
+        a: e.a > ni ? e.a - 1 : e.a,
+        b: e.b > ni ? e.b - 1 : e.b
+      }));
+    if (startNode !== null && startNode > ni) startNode--;
+    if (goalNode !== null && goalNode > ni) goalNode--;
+    nodes.splice(ni, 1);
+    draw(); return;
+  }
+}
+
+// ─── DRAWING ─────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw edges
+  edges.forEach(e => {
+    const a = nodes[e.a], b = nodes[e.b];
+    const isPath = e.state === 'path';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = isPath ? C.edgePath : C.edge;
+    ctx.lineWidth = isPath ? 2.5 : 1.5;
+    if (isPath) ctx.shadowColor = C.edgePath, ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Weight label for UCS
+    if (selectedAlgo === 'ucs') {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      ctx.fillStyle = isPath ? C.edgePath : C.muted;
+      ctx.font = '10px Share Tech Mono';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(e.weight, mx, my - 10);
+    }
+  });
+
+  // Draw edge-in-progress
+  if (edgeStart !== null && editMode === 'edge') {
+    // handled by mousemove
+  }
+
+  // Draw nodes
+  nodes.forEach((n, i) => {
+    let fill, border, glow = null;
+    if (i === startNode)       { fill = C.start; border = C.startBdr; glow = C.startBdr; }
+    else if (i === goalNode)   { fill = C.goal;  border = C.goalBdr;  glow = C.goalBdr; }
+    else if (n.state === 'visited')  { fill = C.visited; border = C.visitBdr; glow = C.visitBdr; }
+    else if (n.state === 'frontier') { fill = C.frontier; border = C.frontBdr; glow = C.frontBdr; }
+    else if (n.state === 'path')     { fill = C.path; border = C.pathBdr; glow = C.pathBdr; }
+    else                             { fill = C.node; border = i === edgeStart ? '#00d4ff' : C.nodeBdr; }
+
+    if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 16; }
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 20, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(n.id, n.x, n.y);
+
+    // Labels
+    if (i === startNode) {
+      ctx.fillStyle = C.startBdr;
+      ctx.font = '9px Share Tech Mono';
+      ctx.fillText('START', n.x, n.y + 32);
+    }
+    if (i === goalNode) {
+      ctx.fillStyle = C.goalBdr;
+      ctx.font = '9px Share Tech Mono';
+      ctx.fillText('GOAL', n.x, n.y + 32);
+    }
+  });
+}
+
+// ─── CANVAS EVENTS ───────────────────────────────────────────────────
+let mouseX = 0, mouseY = 0, draggingEdge = false;
+
+canvas.addEventListener('mousedown', e => {
+  if (animating) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const ni = nodes.findIndex(n => Math.hypot(n.x - x, n.y - y) < 22);
+
+  if (e.button === 2) {
+    // Right click: context menu for start/goal
+    if (ni !== -1) showContextMenu(e.clientX, e.clientY, ni);
+    return;
+  }
+
+  if (editMode === 'node') {
+    if (ni === -1) addNode(x, y);
+  } else if (editMode === 'edge') {
+    if (ni !== -1) {
+      if (edgeStart === null) { edgeStart = ni; draggingEdge = true; }
+      else { addEdge(edgeStart, ni); edgeStart = null; draggingEdge = false; }
+    } else { edgeStart = null; draggingEdge = false; }
+    draw();
+  } else if (editMode === 'delete') {
+    deleteAt(x, y);
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+  if (draggingEdge && edgeStart !== null && editMode === 'edge') {
+    draw();
+    const n = nodes[edgeStart];
+    ctx.beginPath();
+    ctx.moveTo(n.x, n.y);
+    ctx.lineTo(mouseX, mouseY);
+    ctx.strokeStyle = 'rgba(0,212,255,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// Context menu
+let ctxMenu = null;
+function showContextMenu(cx, cy, ni) {
+  removeCtxMenu();
+  const menu = document.createElement('div');
+  menu.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;background:#0f1628;border:1px solid #1e2d4a;z-index:999;font-family:'Share Tech Mono',monospace;font-size:11px;`;
+  const opts = [
+    ['Set as START', () => { startNode = ni; }],
+    ['Set as GOAL',  () => { goalNode = ni; }],
+    ['Clear Role',   () => { if(startNode===ni)startNode=null; if(goalNode===ni)goalNode=null; }],
+  ];
+  opts.forEach(([label, fn]) => {
+    const item = document.createElement('div');
+    item.textContent = label;
+    item.style.cssText = 'padding:8px 16px;cursor:pointer;color:#c8d8f0;';
+    item.onmouseenter = () => item.style.color = '#00d4ff';
+    item.onmouseleave = () => item.style.color = '#c8d8f0';
+    item.onclick = () => { fn(); draw(); removeCtxMenu(); };
+    menu.appendChild(item);
+  });
+  document.body.appendChild(menu);
+  ctxMenu = menu;
+  document.addEventListener('click', removeCtxMenu, { once: true });
+}
+function removeCtxMenu() { if(ctxMenu){ctxMenu.remove();ctxMenu=null;} }
+
+// ─── MODE / ALGO SELECTION ───────────────────────────────────────────
+function setMode(m) {
+  editMode = m;
+  edgeStart = null;
+  draggingEdge = false;
+  ['node','edge','delete'].forEach(id => {
+    document.getElementById('tab-'+id).classList.toggle('active', id === m);
+  });
+  const labels = { node:'ADD NODE', edge:'ADD EDGE', delete:'DELETE' };
+  document.getElementById('modeIndicator').textContent = 'MODE: ' + labels[m];
+  draw();
+}
+
+function selectAlgo(a) {
+  selectedAlgo = a;
+  document.querySelectorAll('.algo-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['bfs','dfs','ucs'][i] === a);
+  });
+  resetSearch();
+  // Queue title
+  const qt = {bfs:'QUEUE (FIFO)', dfs:'STACK (LIFO)', ucs:'PRIORITY QUEUE'};
+  document.getElementById('queueTitle').textContent = qt[a];
+}
+
+// ─── SEARCH ALGORITHMS ───────────────────────────────────────────────
+function buildAdjacency() {
+  const adj = nodes.map(() => []);
+  edges.forEach(e => {
+    adj[e.a].push({ node: e.b, weight: e.weight, edgeIdx: edges.indexOf(e) });
+    adj[e.b].push({ node: e.a, weight: e.weight, edgeIdx: edges.indexOf(e) });
+  });
+  return adj;
+}
+
+function bfsSteps() {
+  const adj = buildAdjacency();
+  const steps = [];
+  const visited = new Set();
+  const parent = {};
+  const queue = [startNode];
+  visited.add(startNode);
+
+  steps.push({ type:'init', node:startNode, queue:[...queue] });
+
+  while (queue.length) {
+    const cur = queue.shift();
+    steps.push({ type:'visit', node:cur, queue:[...queue] });
+    if (cur === goalNode) { steps.push({ type:'found', node:cur, parent }); break; }
+    for (const { node: nb, edgeIdx } of adj[cur]) {
+      if (!visited.has(nb)) {
+        visited.add(nb);
+        parent[nb] = { from: cur, edge: edgeIdx };
+        queue.push(nb);
+        steps.push({ type:'frontier', node:nb, edge:edgeIdx, queue:[...queue] });
+      }
+    }
+  }
+  return steps;
+}
+
+function dfsSteps() {
+  const adj = buildAdjacency();
+  const steps = [];
+  const visited = new Set();
+  const parent = {};
+  const stack = [startNode];
+
+  steps.push({ type:'init', node:startNode, queue:[...stack] });
+
+  while (stack.length) {
+    const cur = stack.pop();
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    steps.push({ type:'visit', node:cur, queue:[...stack] });
+    if (cur === goalNode) { steps.push({ type:'found', node:cur, parent }); break; }
+    for (const { node: nb, edgeIdx } of [...adj[cur]].reverse()) {
+      if (!visited.has(nb)) {
+        parent[nb] = { from: cur, edge: edgeIdx };
+        stack.push(nb);
+        steps.push({ type:'frontier', node:nb, edge:edgeIdx, queue:[...stack] });
+      }
+    }
+  }
+  return steps;
+}
+
+function ucsSteps() {
+  const adj = buildAdjacency();
+  const steps = [];
+  const cost = {};
+  const parent = {};
+  const visited = new Set();
+  cost[startNode] = 0;
+  // priority queue as sorted array [cost, node]
+  const pq = [[0, startNode]];
+
+  steps.push({ type:'init', node:startNode, queue:[[0, startNode]] });
+
+  while (pq.length) {
+    pq.sort((a,b)=>a[0]-b[0]);
+    const [c, cur] = pq.shift();
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    steps.push({ type:'visit', node:cur, cost:c, queue:pq.map(x=>`${x[1]}(${x[0]})`) });
+    if (cur === goalNode) { steps.push({ type:'found', node:cur, parent, cost:c }); break; }
+    for (const { node:nb, weight, edgeIdx } of adj[cur]) {
+      const nc = c + weight;
+      if (!visited.has(nb) && (cost[nb] === undefined || nc < cost[nb])) {
+        cost[nb] = nc;
+        parent[nb] = { from: cur, edge: edgeIdx };
+        pq.push([nc, nb]);
+        steps.push({ type:'frontier', node:nb, edge:edgeIdx, cost:nc, queue:pq.map(x=>`${x[1]}(${x[0]})`) });
+      }
+    }
+  }
+  return steps;
+}
+
+// ─── LOGGING ─────────────────────────────────────────────────────────
+function log(msg, type='info') {
+  const lb = document.getElementById('logBody');
+  const div = document.createElement('div');
+  div.className = 'log-entry ' + type;
+  div.textContent = msg;
+  lb.appendChild(div);
+  lb.scrollTop = lb.scrollHeight;
+}
+
+function updateQueue(items) {
+  const qi = document.getElementById('queueItems');
+  if (!items || !items.length) { qi.innerHTML = '<span style="color:var(--muted)">empty</span>'; return; }
+  qi.innerHTML = items.map(x =>
+    `<span class="queue-item ${selectedAlgo==='ucs'?'ucs':''}">${typeof x === 'number' ? nodes[x]?.id : x}</span>`
+  ).join('');
+}
+
+let visitedCount = 0, stepCount = 0;
+function updateStats(path, cost) {
+  document.getElementById('statNodes').textContent = visitedCount;
+  document.getElementById('statSteps').textContent = stepCount;
+  document.getElementById('statPath').textContent = path !== undefined ? path : '—';
+  document.getElementById('statCost').textContent = cost !== undefined ? cost : '—';
+}
+
+// ─── STEP EXECUTION ──────────────────────────────────────────────────
+function applyStep(step) {
+  stepCount++;
+  if (step.type === 'init') {
+    log(`» Initializing ${selectedAlgo.toUpperCase()} from node ${nodes[step.node].id}`, 'info');
+    nodes[step.node].state = 'frontier';
+    updateQueue(step.queue);
+  } else if (step.type === 'visit') {
+    visitedCount++;
+    nodes[step.node].state = 'visited';
+    log(`✓ Visiting node ${nodes[step.node].id}${step.cost !== undefined ? ` (cost: ${step.cost})` : ''}`, 'visit');
+    updateQueue(step.queue);
+    updateStats();
+  } else if (step.type === 'frontier') {
+    nodes[step.node].state = 'frontier';
+    log(`→ Add to frontier: ${nodes[step.node].id}${step.cost !== undefined ? ` (cost: ${step.cost})` : ''}`, 'frontier');
+    updateQueue(step.queue);
+  } else if (step.type === 'found') {
+    log(`★ GOAL FOUND at node ${nodes[step.node].id}!`, 'found');
+    // Trace path
+    const path = [];
+    let cur = step.node;
+    while (cur !== undefined) {
+      path.unshift(cur);
+      const p = step.parent[cur];
+      if (p) { edges[p.edge].state = 'path'; cur = p.from; }
+      else break;
+    }
+    path.forEach(ni => nodes[ni].state = 'path');
+    const totalCost = step.cost !== undefined ? step.cost : path.length - 1;
+    updateStats(path.length - 1, totalCost);
+    log(`Path: ${path.map(i => nodes[i].id).join(' → ')}`, 'found');
+    updateQueue([]);
+  }
+  draw();
+}
+
+// ─── RUN / STEP / RESET ──────────────────────────────────────────────
+function runSearch() {
+  if (animating) { clearInterval(animTimer); animating = false; document.getElementById('runBtn').textContent = '▶ RUN SEARCH'; return; }
+  if (!prepareSearch()) return;
+
+  animating = true;
+  document.getElementById('runBtn').textContent = '⏸ PAUSE';
+  const speed = document.getElementById('speedSlider').value;
+  const delay = Math.round(1200 / speed);
+
+  animTimer = setInterval(() => {
+    if (stepIndex >= searchSteps.length) {
+      clearInterval(animTimer);
+      animating = false;
+      document.getElementById('runBtn').textContent = '▶ RUN SEARCH';
+      return;
+    }
+    applyStep(searchSteps[stepIndex++]);
+  }, delay);
+}
+
+function stepSearch() {
+  if (animating) return;
+  if (searchSteps.length === 0) { if (!prepareSearch()) return; }
+  if (stepIndex < searchSteps.length) applyStep(searchSteps[stepIndex++]);
+}
+
+function prepareSearch() {
+  if (startNode === null || goalNode === null) {
+    log('⚠ Right-click nodes to set START and GOAL first!', 'system');
+    return false;
+  }
+  resetSearch(false);
+  const fns = { bfs: bfsSteps, dfs: dfsSteps, ucs: ucsSteps };
+  searchSteps = fns[selectedAlgo]();
+  stepIndex = 0;
+  visitedCount = 0; stepCount = 0;
+  log(`══ Starting ${selectedAlgo.toUpperCase()} ══`, 'info');
+  return true;
+}
+
+function resetSearch(clearLog = true) {
+  clearInterval(animTimer);
+  animating = false;
+  document.getElementById('runBtn').textContent = '▶ RUN SEARCH';
+  searchSteps = [];
+  stepIndex = 0;
+  visitedCount = 0; stepCount = 0;
+  nodes.forEach(n => n.state = 'default');
+  edges.forEach(e => e.state = 'default');
+  updateQueue([]);
+  updateStats();
+  if (clearLog) {
+    document.getElementById('logBody').innerHTML = '<div class="log-entry system">» Graph reset. Ready.</div>';
+  }
+  draw();
+}
+
+function clearGraph() {
+  resetSearch();
+  nodes = []; edges = [];
+  startNode = null; goalNode = null;
+  nodeCounter = 0;
+  document.getElementById('logBody').innerHTML = '<div class="log-entry system">» Graph cleared.</div>';
+  draw();
+}
+
+// ─── SAMPLE GRAPH ────────────────────────────────────────────────────
+function loadSample() {
+  clearGraph();
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const r = Math.min(canvas.width, canvas.height) * 0.32;
+
+  // Create 8 nodes in a layout
+  const positions = [
+    [cx, cy - r * 0.8],         // A - top
+    [cx - r * 0.7, cy - r * 0.3], // B
+    [cx + r * 0.7, cy - r * 0.3], // C
+    [cx - r * 0.85, cy + r * 0.3],// D
+    [cx, cy + r * 0.1],          // E - center
+    [cx + r * 0.85, cy + r * 0.3],// F
+    [cx - r * 0.3, cy + r * 0.8], // G
+    [cx + r * 0.3, cy + r * 0.8], // H - goal
+  ];
+
+  positions.forEach(([x, y]) => addNode(x, y));
+
+  const edgeList = [[0,1],[0,2],[1,3],[1,4],[2,4],[2,5],[3,6],[4,6],[4,7],[5,7]];
+  edgeList.forEach(([a,b]) => addEdge(a,b));
+
+  startNode = 0;
+  goalNode = 7;
+
+  log('» Sample graph loaded. Node A=START, Node H=GOAL', 'info');
+  draw();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+draw();
+</script>
+</body>
+</html>
